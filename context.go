@@ -5,98 +5,92 @@ import (
 	"errors"
 )
 
-var (
-	// ErrContainerNotInContext is used when a container is not found in the context.
-	ErrContainerNotInContext = errors.New("container not found in context")
-)
+// ErrContainerNotInContext is used when a context helper is called with a context that does not contain a Container.
+var ErrContainerNotInContext = errors.New("container not found in context")
 
-type contextKey string
+type contextKey struct{}
 
-var iocContextKey = contextKey("ioc.Container")
-
-// WithContext will place the supplied container into a context.Context. You can then access the container with ioc.FromContext(ctx).
+// WithContext returns a copy of ctx carrying the supplied container.
+// Retrieve it later with FromContext.
 func WithContext(ctx context.Context, container *Container) context.Context {
-	return context.WithValue(ctx, iocContextKey, container)
+	return context.WithValue(ctx, contextKey{}, container)
 }
 
-// FromContext will return a container that is stored in the context. If a container is not found, the global default container will be returned.
+// FromContext returns the Container stored in ctx, or nil if no container is present.
 func FromContext(ctx context.Context) *Container {
-	v := ctx.Value(iocContextKey)
-	if v == nil {
+	if ctx == nil {
 		return nil
 	}
 
-	return v.(*Container)
+	container, _ := ctx.Value(contextKey{}).(*Container)
+	return container
 }
 
-// RegisterToContext will register the supplied value of type T as the default value when using ResolveFromContext().
-//
-// This function will panic if the context does not contain a container.
+func mustFromContext(ctx context.Context) *Container {
+	container := FromContext(ctx)
+	if container == nil {
+		panic(ErrContainerNotInContext)
+	}
+
+	return container
+}
+
+// RegisterToContext stores value as the default (unnamed) registration for type T in the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
 func RegisterToContext[T any](ctx context.Context, value T) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
-
-	(&GenericContainer[T]{Container: container}).Register(value)
+	mustFromContext(ctx).Register[T](value)
 }
 
-// RegisterNamedToContext will register the supplied value of type T with the specified name.
-//
-// This function will panic if the context does not contain a container.
+// RegisterNamedToContext stores value for type T under the specified name in the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
 func RegisterNamedToContext[T any](ctx context.Context, name string, value T) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
-
-	(&GenericContainer[T]{Container: container}).RegisterNamed(name, value)
+	mustFromContext(ctx).RegisterNamed[T](name, value)
 }
 
-// ResolveFromContext will lookup the default registered value.
-//
-// This function will panic if the context does not contain a container.
+// ResolveFromContext looks up the default (unnamed) registration for type T in the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
 func ResolveFromContext[T any](ctx context.Context) (value T, found bool) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
-
-	return (&GenericContainer[T]{Container: container}).Resolve()
+	return mustFromContext(ctx).Resolve[T]()
 }
 
-// ResolveNamedFromContext will lookup the value with the specified name.
-//
-// This function will panic if the context does not contain a container.
+// ResolveNamedFromContext looks up the registration for type T under the specified name in the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
 func ResolveNamedFromContext[T any](ctx context.Context, name string) (value T, found bool) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
-
-	return (&GenericContainer[T]{Container: container}).ResolveNamed(name)
+	return mustFromContext(ctx).ResolveNamed[T](name)
 }
 
-// ResolveAllFromContext will lookup and return all values registered.
-//
-// This function will panic if the context does not contain a container.
-func ResolveAllFromContext[T any](ctx context.Context) (values []T) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
-
-	return (&GenericContainer[T]{Container: container}).ResolveAll()
+// MustResolveFromContext looks up the default (unnamed) registration for type T in the container carried by ctx and panics with an error wrapping ErrNotFound if absent.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func MustResolveFromContext[T any](ctx context.Context) T {
+	return mustFromContext(ctx).MustResolve[T]()
 }
 
-// ResolveAllNamedFromContext will lookup the type and return all values registered with their names.
-//
-// This function will panic if the context does not contain a container.
-func ResolveAllNamedFromContext[T any](ctx context.Context) (values map[string]T) {
-	container := FromContext(ctx)
-	if container == nil {
-		panic(ErrContainerNotInContext)
-	}
+// MustResolveNamedFromContext looks up the registration for type T under the specified name in the container carried by ctx and panics with an error wrapping ErrNotFound if absent.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func MustResolveNamedFromContext[T any](ctx context.Context, name string) T {
+	return mustFromContext(ctx).MustResolveNamed[T](name)
+}
 
-	return (&GenericContainer[T]{Container: container}).ResolveAllNamed()
+// ResolveAllFromContext returns all registrations for type T from the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func ResolveAllFromContext[T any](ctx context.Context) []T {
+	return mustFromContext(ctx).ResolveAll[T]()
+}
+
+// ResolveAllNamedFromContext returns all registrations for type T mapped by their name from the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func ResolveAllNamedFromContext[T any](ctx context.Context) map[string]T {
+	return mustFromContext(ctx).ResolveAllNamed[T]()
+}
+
+// UnregisterFromContext removes the default (unnamed) registration for type T from the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func UnregisterFromContext[T any](ctx context.Context) {
+	mustFromContext(ctx).Unregister[T]()
+}
+
+// UnregisterNamedFromContext removes the registration for type T under the specified name from the container carried by ctx.
+// Panics with ErrContainerNotInContext if ctx does not contain a container.
+func UnregisterNamedFromContext[T any](ctx context.Context, name string) {
+	mustFromContext(ctx).UnregisterNamed[T](name)
 }
