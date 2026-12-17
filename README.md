@@ -1,7 +1,6 @@
 # Inversion Of Control Container
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/renevo/ioc/v2.svg)](https://pkg.go.dev/github.com/renevo/ioc/v2)
-[![Go Report Card](https://goreportcard.com/badge/github.com/renevo/ioc)](https://goreportcard.com/report/github.com/renevo/ioc)
 [![Test](https://github.com/renevo/ioc/actions/workflows/test.yml/badge.svg)](https://github.com/renevo/ioc/actions/workflows/test.yml)
 
 A simple, goroutine-safe container for facilitating the Inversion of Control pattern in Go. This is not a dependency injection framework, just a type-safe container for sharing values and interfaces across an application.
